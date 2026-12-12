@@ -1,0 +1,25 @@
+== Ra ==
+{"error":"Forbidden","message":"You may not view this private item."}
+ 403
+{"error":"Forbidden","message":"You may only modify your own items."}
+ 403
+{"error":"Forbidden","message":"You may only modify your own items."}
+ 403
+3|Prototype Dev Board (PRIVATE)
+== Ra ==
+anon item3 403
+anon item4 200
+user2 item1 200
+== Rc ==
+user2 403
+admin 200
+== Rd ==
+no token 403
+fake token 403
+== Attack ==
+victim 200
+same /24 200
+diff /24 401
+victim one more 401
+session_replay_ip_mismatch|stored_range=203.0.113.0/24 request_range=198.51.100.0/24 path=/api/items/3 session invalidated
+session_replay_ip_mismatch|stored_range=203.0.113.0/24 request_range=198.51.100.0/24 path=/api/items/3 session invalidated
