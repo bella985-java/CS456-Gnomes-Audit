@@ -6,6 +6,26 @@ Target: The Gnomes' Inventory Tracker (Flask + SQLite)
 
 We compared the Gnomes' specification (two Quality Attribute Scenarios and Requirements 1-4) and README against their source code, and tested Requirement 2 dynamically on a local copy. We could not break logout or inactivity expiry; the weaknesses below are things the specification omitted or the code leaves unenforced. Item 1 was confirmed by an attack (reproduction steps are in Section e, with the script in our GitHub repository); items 2-7 come from specification and code review.
 
+## Compliance Matrix
+| Requirement | Test Methodology | Verdict | Evidence |
+|---|---|---|---|
+| RBAC, resource ownership, CSRF: Unauthenticated visitors can only view public items whereas standard users can read and write their own, and admin routes are restricted. Any violations of these cause 403 errors. | Curl requests as user2, anonymous, and admin - these will write with any missing or forged CSRF tokens. | **Pass** | `person_d/commands.md`, `person_d/output.txt`
+
+
+## Exploits and Architecture
+### Session replay succeeds from the same IP range
+The Gnomes link each session to the client's IP range at login, IPv4 /24, instead of the actual address and reject a request if it comes from a different IP range. They store the entire range instead of the exact IP address in `sessions.ip_range`, by using the /24 subset is ~256 addresses which recognizes everyone as being on the same network, so any stolen cookies are replayed from the same /24 subnet which is why they are allowed in while disguised as you. The `ip_utils.client_ip_range()` maps both of the IPs down to the same /24 block of IP addresses and `validate_session()` sees no mismatch, so the sessions are identified as valid. 
+
+### To test it ###
+I ran the server with `GNOMES_ALLOW_DEMO_IP_HEADER=1` through the commands listed in `person_d/commands.md`
+- I logged in as user1 (from 203.0.113.9) and then saved the cookie.
+- Then, I replayed it against `/api/items/3`, where....
+    * 203.0.113.9, which was a normal user, produced an HTTP response of 200 (passing)
+    * 203.0.113.50, which was under the same /24 subnet, produced an HTTP response of 200 (passing) even though it was a stolen cookie, so the acceptance seems like a flaw. 
+    * 198.51.100.7, which was under a DIFFERENT subnet, produced a HTTP error of 401 as the session was invalidated and the session_replay_ip_mismatch was logged.
+    * 203.0.113.9, which was a normal user, when tested once more produced a HTTP error of 401 as the session was invalidated and marked as such. 
+
+
 ## Gaps and recommendations
 
 | # | What was missed | Recommended fix (file / function) |
@@ -27,3 +47,4 @@ We compared the Gnomes' specification (two Quality Attribute Scenarios and Requi
 ## Priority
  
 Fix 1 first (it makes every stolen token permanent), then 4 and 5. Fixes 1 and 2 are each about five lines of code.
+
