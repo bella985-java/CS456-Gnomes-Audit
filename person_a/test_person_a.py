@@ -47,10 +47,9 @@ def main():
     results["R1a_new_id_each_login"] = "PASS" if sid1 and sid2 and sid1 != sid2 else "FAIL"
 
     section("R1b: planted session id rejected (no fixation)")
-    s3 = requests.Session()
-    s3.cookies.set("gnomes_sid", "madeupvalue123")
-    r = login(s3)
-    sid3 = s3.cookies.get("gnomes_sid")
+    r = requests.post(f"{BASE_URL}/api/login", json={"username": USERNAME, "password": PASSWORD},
+                       cookies={"gnomes_sid": "madeupvalue123"})
+    sid3 = r.cookies.get("gnomes_sid")
     print(f"planted sid: madeupvalue123 -> after login: {sid3}")
     results["R1b_fixation_rejected"] = "PASS" if sid3 and sid3 != "madeupvalue123" else "FAIL"
 
@@ -98,13 +97,13 @@ def main():
     rB = login(jarB)
     csrfA = rA.json().get("csrf_token")
     jarA.post(f"{BASE_URL}/api/logout", headers={"X-CSRF-Token": csrfA})
-    code_a = jarA.get(f"{BASE_URL}/api/items").status_code
-    code_b = jarB.get(f"{BASE_URL}/api/items").status_code
-    print(f"jarA (logged out) -> {code_a}; jarB (still logged in) -> {code_b}")
+    auth_a = jarA.get(f"{BASE_URL}/api/me").json().get("authenticated")
+    auth_b = jarB.get(f"{BASE_URL}/api/me").json().get("authenticated")
+    print(f"jarA (logged out) authenticated={auth_a}; jarB (still logged in) authenticated={auth_b}")
     results["attack2_stale_second_session"] = (
         "PASS (logout is session-scoped; jarB correctly independent)"
-        if code_a == 401 and code_b == 200
-        else f"UNEXPECTED (jarA={code_a}, jarB={code_b})"
+        if auth_a is False and auth_b is True
+        else f"UNEXPECTED (jarA_authenticated={auth_a}, jarB_authenticated={auth_b})"
     )
 
     section("SUMMARY")
